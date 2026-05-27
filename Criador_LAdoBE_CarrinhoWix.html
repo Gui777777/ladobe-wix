@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LADO BE — Finalizar Pedido</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        :root {
+            --lb-navy: #1A1A5E;
+            --lb-purple: #4B2D8A;
+            --lb-lilac: #EDE8F8;
+            --lb-green: #04a871;
+            --border-ui: 3px solid var(--lb-navy);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background: var(--lb-lilac);
+            font-family: 'Inter', sans-serif;
+            color: var(--lb-navy);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+
+        /* ===== BOTÃO FLUTUANTE ===== */
+        #btn-finalizar-flutuante {
+            position: fixed;
+            bottom: 28px;
+            right: 28px;
+            z-index: 9999;
+            background: var(--lb-navy);
+            color: #fff;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            padding: 16px 28px;
+            border: none;
+            cursor: pointer;
+            box-shadow: 6px 6px 0px var(--lb-purple);
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+        #btn-finalizar-flutuante:hover {
+            transform: translate(-2px, -2px);
+            box-shadow: 8px 8px 0px var(--lb-purple);
+        }
+        #btn-finalizar-flutuante:active {
+            transform: translate(2px, 2px);
+            box-shadow: 3px 3px 0px var(--lb-purple);
+        }
+
+        /* ===== OVERLAY ===== */
+        #overlay-pedido {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(26, 26, 94, 0.75);
+            z-index: 10000;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        #overlay-pedido.ativo {
+            display: flex;
+        }
+
+        /* ===== PAINEL ===== */
+        #painel-pedido {
+            background: #fff;
+            border: var(--border-ui);
+            width: 100%;
+            max-width: 480px;
+            padding: 32px;
+            position: relative;
+            animation: slideUp 0.25s ease;
+        }
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(24px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        #painel-pedido h2 {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.4rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 6px;
+        }
+        #painel-pedido .subtitulo {
+            font-size: 0.85rem;
+            color: var(--lb-purple);
+            font-weight: 600;
+            margin-bottom: 24px;
+        }
+
+        .campo-grupo {
+            margin-bottom: 20px;
+        }
+        .campo-grupo label {
+            display: block;
+            font-size: 0.72rem;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+
+        /* Opções de tamanho */
+        .opcoes-tamanho {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .opcao-tamanho {
+            border: var(--border-ui);
+            background: #fff;
+            color: var(--lb-navy);
+            font-family: 'Space Grotesk', sans-serif;
+            font-weight: 700;
+            font-size: 0.85rem;
+            padding: 8px 14px;
+            cursor: pointer;
+            transition: background 0.1s, color 0.1s;
+            user-select: none;
+        }
+        .opcao-tamanho:hover { background: var(--lb-lilac); }
+        .opcao-tamanho.selecionado {
+            background: var(--lb-navy);
+            color: #fff;
+        }
+
+        /* Opções de cor */
+        .opcoes-cor {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .opcao-cor {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            cursor: pointer;
+            user-select: none;
+        }
+        .cor-circulo {
+            width: 36px;
+            height: 36px;
+            border: 3px solid transparent;
+            border-radius: 50%;
+            transition: border-color 0.15s, transform 0.15s;
+        }
+        .opcao-cor.selecionado .cor-circulo {
+            border-color: var(--lb-navy);
+            transform: scale(1.15);
+        }
+        .cor-nome {
+            font-size: 0.62rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        /* Preview do design */
+        #preview-design-container {
+            border: var(--border-ui);
+            background: var(--lb-lilac);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 10px;
+            margin-bottom: 20px;
+            min-height: 90px;
+        }
+        #preview-design-img {
+            max-height: 80px;
+            max-width: 100%;
+            object-fit: contain;
+            display: none;
+        }
+        #preview-placeholder {
+            font-size: 0.75rem;
+            color: var(--lb-purple);
+            font-weight: 600;
+            text-align: center;
+        }
+
+        /* Preço */
+        .preco-linha {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: var(--border-ui);
+            padding-top: 16px;
+            margin-top: 4px;
+            margin-bottom: 20px;
+        }
+        .preco-label {
+            font-size: 0.72rem;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .preco-valor {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.4rem;
+            font-weight: 800;
+        }
+
+        /* Botões do painel */
+        .botoes-painel {
+            display: flex;
+            gap: 10px;
+        }
+        #btn-cancelar {
+            flex: 1;
+            padding: 12px;
+            border: var(--border-ui);
+            background: #fff;
+            color: var(--lb-navy);
+            font-family: 'Space Grotesk', sans-serif;
+            font-weight: 700;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: background 0.1s;
+        }
+        #btn-cancelar:hover { background: var(--lb-lilac); }
+
+        #btn-ir-carrinho {
+            flex: 2;
+            padding: 14px;
+            border: none;
+            background: var(--lb-navy);
+            color: #fff;
+            font-family: 'Space Grotesk', sans-serif;
+            font-weight: 800;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            cursor: pointer;
+            box-shadow: 4px 4px 0px var(--lb-purple);
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+        #btn-ir-carrinho:hover {
+            transform: translate(-1px, -1px);
+            box-shadow: 5px 5px 0px var(--lb-purple);
+        }
+        #btn-ir-carrinho:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        #msg-erro {
+            font-size: 0.75rem;
+            color: #c0392b;
+            font-weight: 700;
+            margin-top: 10px;
+            display: none;
+        }
+
+        /* Fechar */
+        #btn-fechar-overlay {
+            position: absolute;
+            top: 12px;
+            right: 16px;
+            background: none;
+            border: none;
+            font-size: 1.4rem;
+            cursor: pointer;
+            color: var(--lb-navy);
+            font-weight: 900;
+            line-height: 1;
+        }
+    </style>
+</head>
+<body>
+
+<!-- ===== BOTÃO FLUTUANTE ===== -->
+<button id="btn-finalizar-flutuante" onclick="abrirPainel()">
+    🛒 Finalizar Pedido
+</button>
+
+<!-- ===== OVERLAY COM PAINEL ===== -->
+<div id="overlay-pedido">
+    <div id="painel-pedido">
+        <button id="btn-fechar-overlay" onclick="fecharPainel()" title="Fechar">✕</button>
+
+        <h2>Finalizar Pedido</h2>
+        <p class="subtitulo">Camiseta Customizada LAdoBE — R$ 120,00</p>
+
+        <!-- Preview do design -->
+        <div id="preview-design-container">
+            <img id="preview-design-img" alt="Seu design">
+            <p id="preview-placeholder">Clique em "Capturar Design" para ver o preview</p>
+        </div>
+
+        <!-- Tamanho -->
+        <div class="campo-grupo">
+            <label>Tamanho</label>
+            <div class="opcoes-tamanho">
+                <div class="opcao-tamanho" onclick="selecionarTamanho(this, 'P')">P</div>
+                <div class="opcao-tamanho" onclick="selecionarTamanho(this, 'M')">M</div>
+                <div class="opcao-tamanho" onclick="selecionarTamanho(this, 'G')">G</div>
+                <div class="opcao-tamanho" onclick="selecionarTamanho(this, 'GG')">GG</div>
+                <div class="opcao-tamanho" onclick="selecionarTamanho(this, 'XGG')">XGG</div>
+            </div>
+        </div>
+
+        <!-- Cor -->
+        <div class="campo-grupo">
+            <label>Cor da Camiseta</label>
+            <div class="opcoes-cor">
+                <div class="opcao-cor" onclick="selecionarCor(this, 'Preta')">
+                    <div class="cor-circulo" style="background:#111111;"></div>
+                    <span class="cor-nome">Preta</span>
+                </div>
+                <div class="opcao-cor" onclick="selecionarCor(this, 'Branca')">
+                    <div class="cor-circulo" style="background:#ffffff; outline: 2px solid #ddd;"></div>
+                    <span class="cor-nome">Branca</span>
+                </div>
+                <div class="opcao-cor" onclick="selecionarCor(this, 'Verde')">
+                    <div class="cor-circulo" style="background:#04a871;"></div>
+                    <span class="cor-nome">Verde</span>
+                </div>
+                <div class="opcao-cor" onclick="selecionarCor(this, 'Azul Marinho')">
+                    <div class="cor-circulo" style="background:#002e63;"></div>
+                    <span class="cor-nome">Azul</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Preço -->
+        <div class="preco-linha">
+            <span class="preco-label">Total</span>
+            <span class="preco-valor">R$ 120,00</span>
+        </div>
+
+        <!-- Botões -->
+        <div class="botoes-painel">
+            <button id="btn-cancelar" onclick="fecharPainel()">Voltar</button>
+            <button id="btn-ir-carrinho" onclick="irParaCarrinho()" disabled>
+                Ir para o Carrinho →
+            </button>
+        </div>
+
+        <p id="msg-erro">⚠ Selecione tamanho e cor antes de continuar.</p>
+    </div>
+</div>
+
+<script>
+    // ===== ID do produto base no Wix =====
+    var WIX_PRODUCT_ID = 'b665c95d-3288-4e93-89a1-1e6155ebc5ca';
+    var WIX_PRODUCT_SLUG = 'camiseta-customizada-ladobe';
+
+    var tamanhoSelecionado = null;
+    var corSelecionada = null;
+    var designDataURL = null;
+
+    // ===== Abre o painel e tenta capturar o design =====
+    function abrirPainel() {
+        var overlay = document.getElementById('overlay-pedido');
+        overlay.classList.add('ativo');
+        capturarDesign();
+    }
+
+    function fecharPainel() {
+        document.getElementById('overlay-pedido').classList.remove('ativo');
+    }
+
+    // ===== Captura o canvas do criador de estampa (que está no mesmo iFrame ou página pai) =====
+    function capturarDesign() {
+        try {
+            // Tenta acessar o canvas na página pai (quando embedado via iFrame no Wix)
+            var canvasPai = null;
+
+            // Se estiver no mesmo documento
+            if (document.getElementById('studio-canvas')) {
+                canvasPai = document.getElementById('studio-canvas');
+            }
+            // Se estiver em iFrame, tenta acessar via postMessage
+            else {
+                // Envia mensagem para o iFrame pai pedindo o design
+                window.parent.postMessage({ tipo: 'solicitar-design' }, '*');
+                // Aguarda resposta via listener (configurado abaixo)
+                return;
+            }
+
+            if (canvasPai) {
+                renderizarPreview(canvasPai);
+            }
+        } catch(e) {
+            console.log('Design não capturado automaticamente:', e);
+        }
+    }
+
+    // ===== Renderiza preview a partir do canvas =====
+    function renderizarPreview(canvas) {
+        var transformAnterior = canvas.style.transform;
+        canvas.style.transform = 'scale(1)';
+        canvas.style.transformOrigin = 'top left';
+
+        setTimeout(function() {
+            html2canvas(canvas, {
+                width: 1381, height: 2000, scale: 0.15,
+                backgroundColor: null,
+                useCORS: true, allowTaint: true, logging: false
+            }).then(function(c) {
+                designDataURL = c.toDataURL('image/png');
+                var img = document.getElementById('preview-design-img');
+                var placeholder = document.getElementById('preview-placeholder');
+                img.src = designDataURL;
+                img.style.display = 'block';
+                placeholder.style.display = 'none';
+
+                canvas.style.transform = transformAnterior;
+                canvas.style.transformOrigin = 'center center';
+            }).catch(function() {
+                canvas.style.transform = transformAnterior;
+            });
+        }, 150);
+    }
+
+    // ===== Listener para receber design via postMessage =====
+    window.addEventListener('message', function(e) {
+        if (e.data && e.data.tipo === 'design-data' && e.data.dataURL) {
+            designDataURL = e.data.dataURL;
+            var img = document.getElementById('preview-design-img');
+            var placeholder = document.getElementById('preview-placeholder');
+            img.src = designDataURL;
+            img.style.display = 'block';
+            placeholder.style.display = 'none';
+        }
+    });
+
+    // ===== Seleção de tamanho =====
+    function selecionarTamanho(el, valor) {
+        document.querySelectorAll('.opcao-tamanho').forEach(function(e) {
+            e.classList.remove('selecionado');
+        });
+        el.classList.add('selecionado');
+        tamanhoSelecionado = valor;
+        verificarSelecao();
+    }
+
+    // ===== Seleção de cor =====
+    function selecionarCor(el, valor) {
+        document.querySelectorAll('.opcao-cor').forEach(function(e) {
+            e.classList.remove('selecionado');
+        });
+        el.classList.add('selecionado');
+        corSelecionada = valor;
+        verificarSelecao();
+    }
+
+    // ===== Habilita botão quando tamanho e cor estão selecionados =====
+    function verificarSelecao() {
+        var btn = document.getElementById('btn-ir-carrinho');
+        var erro = document.getElementById('msg-erro');
+        if (tamanhoSelecionado && corSelecionada) {
+            btn.disabled = false;
+            erro.style.display = 'none';
+        }
+    }
+
+    // ===== Ir para o carrinho do Wix =====
+    function irParaCarrinho() {
+        if (!tamanhoSelecionado || !corSelecionada) {
+            document.getElementById('msg-erro').style.display = 'block';
+            return;
+        }
+
+        // Salva o design no localStorage para recuperar depois se necessário
+        if (designDataURL) {
+            try {
+                localStorage.setItem('ladobe_design_pendente', designDataURL);
+                localStorage.setItem('ladobe_tamanho', tamanhoSelecionado);
+                localStorage.setItem('ladobe_cor', corSelecionada);
+            } catch(e) {}
+        }
+
+        // Monta a URL do produto no Wix com as variantes pré-selecionadas
+        // O formato é: /product-page/[slug]?option1=[tamanho]&option2=[cor]
+        var baseUrl = window.location.origin;
+
+        // Se estiver em iFrame do Wix, usa postMessage para redirecionar a página pai
+        var notaPersonalizada = 'Design personalizado | Tamanho: ' + tamanhoSelecionado + ' | Cor: ' + corSelecionada;
+
+        // Tenta navegar na página pai via postMessage (para quando está em iFrame)
+        var mensagem = {
+            tipo: 'ir-carrinho',
+            productId: WIX_PRODUCT_ID,
+            slug: WIX_PRODUCT_SLUG,
+            tamanho: tamanhoSelecionado,
+            cor: corSelecionada,
+            nota: notaPersonalizada,
+            url: '/product-page/' + WIX_PRODUCT_SLUG +
+                 '?Tamanho=' + encodeURIComponent(tamanhoSelecionado) +
+                 '&Cor=' + encodeURIComponent(corSelecionada)
+        };
+
+        // Envia para a página pai (Wix)
+        window.parent.postMessage(mensagem, '*');
+
+        // Fallback: abre diretamente
+        var urlProduto = '/product-page/' + WIX_PRODUCT_SLUG +
+                         '?Tamanho=' + encodeURIComponent(tamanhoSelecionado) +
+                         '&Cor=' + encodeURIComponent(corSelecionada);
+
+        // Se estiver em iFrame, tenta abrir no pai; senão abre normal
+        try {
+            window.parent.location.href = urlProduto;
+        } catch(e) {
+            window.location.href = urlProduto;
+        }
+    }
+
+    // Fecha overlay clicando fora do painel
+    document.getElementById('overlay-pedido').addEventListener('click', function(e) {
+        if (e.target === this) fecharPainel();
+    });
+</script>
+
+</body>
+</html>

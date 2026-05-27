@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LAdoBE — Analytics Tracker</title>
+
+    <!-- Google Analytics 4 -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-YBR99YNES4"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){ dataLayer.push(arguments); }
+        gtag('js', new Date());
+        gtag('config', 'G-YBR99YNES4', {
+            page_title: 'Criador de Estampa LAdoBE',
+            page_location: window.location.href
+        });
+    </script>
+
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: transparent;
+            font-family: 'Inter', sans-serif;
+            font-size: 11px;
+            color: #1A1A5E;
+        }
+        #status {
+            padding: 4px 8px;
+            background: rgba(26,26,94,0.05);
+            border-left: 3px solid #1A1A5E;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+<div id="status"></div>
+
+<script>
+    // =============================================
+    // LADOBE — RASTREAMENTO GOOGLE ANALYTICS 4
+    // =============================================
+    // Este arquivo deve ser incorporado como iFrame
+    // na mesma página do criador de estampa no Wix.
+    // Ele escuta eventos via postMessage e envia
+    // para o Google Analytics 4.
+    // =============================================
+
+    var GA_ID = 'G-YBR99YNES4';
+    var sessionInicio = Date.now();
+    var eventosRegistrados = [];
+
+    // --- Registra evento no GA4 ---
+    function registrarEvento(nome, params) {
+        params = params || {};
+        params.event_category = 'Criador de Estampa';
+        params.session_duration = Math.round((Date.now() - sessionInicio) / 1000);
+        gtag('event', nome, params);
+        eventosRegistrados.push({ nome: nome, params: params, ts: new Date().toISOString() });
+        mostrarStatus('✓ ' + nome);
+    }
+
+    function mostrarStatus(msg) {
+        var el = document.getElementById('status');
+        el.textContent = msg;
+        el.style.display = 'block';
+        setTimeout(function() { el.style.display = 'none'; }, 2000);
+    }
+
+    // --- Evento de abertura do criador ---
+    registrarEvento('criador_aberto', {
+        event_label: 'Usuário abriu o criador de estampa'
+    });
+
+    // --- Rastreia tempo na página ao fechar/sair ---
+    window.addEventListener('beforeunload', function() {
+        var tempoTotal = Math.round((Date.now() - sessionInicio) / 1000);
+        gtag('event', 'criador_tempo_sessao', {
+            event_category: 'Criador de Estampa',
+            event_label: 'Tempo total no criador',
+            value: tempoTotal,
+            tempo_segundos: tempoTotal
+        });
+    });
+
+    // --- Escuta eventos do criador de estampa via postMessage ---
+    window.addEventListener('message', function(e) {
+        if (!e.data || !e.data.evento) return;
+
+        var ev = e.data.evento;
+        var dados = e.data.dados || {};
+
+        switch(ev) {
+
+            // Texto adicionado/editado
+            case 'texto_adicionado':
+                registrarEvento('criador_texto_adicionado', {
+                    event_label: 'Texto adicionado',
+                    texto_conteudo: dados.texto ? dados.texto.substring(0, 50) : '',
+                    fonte: dados.fonte || ''
+                });
+                break;
+
+            // Fonte selecionada
+            case 'fonte_selecionada':
+                registrarEvento('criador_fonte_selecionada', {
+                    event_label: 'Fonte: ' + (dados.fonte || ''),
+                    fonte: dados.fonte || ''
+                });
+                break;
+
+            // Imagem carregada
+            case 'imagem_carregada':
+                registrarEvento('criador_imagem_carregada', {
+                    event_label: 'Imagem carregada pelo usuário'
+                });
+                break;
+
+            // Cor da camiseta alterada
+            case 'cor_camiseta':
+                registrarEvento('criador_cor_camiseta', {
+                    event_label: 'Cor selecionada: ' + (dados.cor || ''),
+                    cor: dados.cor || ''
+                });
+                break;
+
+            // Design exportado (download)
+            case 'design_exportado':
+                registrarEvento('criador_design_exportado', {
+                    event_label: 'Usuário fez download do design'
+                });
+                break;
+
+            // Clique em finalizar pedido
+            case 'finalizar_pedido':
+                registrarEvento('criador_finalizar_pedido', {
+                    event_label: 'Clique em Finalizar Pedido',
+                    tamanho: dados.tamanho || '',
+                    cor: dados.cor || ''
+                });
+                break;
+
+            // Pedido enviado ao carrinho
+            case 'ir_carrinho':
+                registrarEvento('criador_ir_carrinho', {
+                    event_label: 'Ir para o carrinho',
+                    tamanho: dados.tamanho || '',
+                    cor: dados.cor || '',
+                    currency: 'BRL',
+                    value: 120
+                });
+                // Também registra como conversão
+                gtag('event', 'begin_checkout', {
+                    currency: 'BRL',
+                    value: 120,
+                    items: [{
+                        item_id: 'b665c95d-3288-4e93-89a1-1e6155ebc5ca',
+                        item_name: 'Camiseta Customizada LAdoBE',
+                        price: 120,
+                        quantity: 1
+                    }]
+                });
+                break;
+
+            // Zoom/escala alterada
+            case 'zoom_alterado':
+                registrarEvento('criador_zoom', {
+                    event_label: 'Zoom: ' + (dados.escala || ''),
+                    escala: dados.escala || ''
+                });
+                break;
+
+            default:
+                // Evento genérico não mapeado
+                registrarEvento('criador_evento_' + ev, {
+                    event_label: ev,
+                    dados: JSON.stringify(dados).substring(0, 100)
+                });
+        }
+    });
+
+    // --- Ping de engajamento a cada 30 segundos ---
+    setInterval(function() {
+        var tempoAtual = Math.round((Date.now() - sessionInicio) / 1000);
+        gtag('event', 'criador_engajamento_ativo', {
+            event_category: 'Criador de Estampa',
+            event_label: 'Usuário ainda ativo',
+            tempo_segundos: tempoAtual
+        });
+    }, 30000);
+
+</script>
+</body>
+</html>
